@@ -2112,7 +2112,8 @@ pub fn initialize_cef() -> Result<(), Box<dyn std::error::Error>> {
     settings.windowless_rendering_enabled = 1;
     settings.persist_session_cookies = if is_private { 0 } else { 1 };
     settings.remote_debugging_port = cdp as i32;
-    settings.background_color = 0xFF0E1117;
+    // Pages without a background of their own expect white, as in any browser.
+    settings.background_color = 0xFFFFFFFF;
     settings.log_severity = if debug_media_enabled() {
         LogSeverity::INFO
     } else {
@@ -5763,7 +5764,7 @@ impl CefTabHandle {
 
         let mut bsettings = BrowserSettings::default();
         bsettings.windowless_frame_rate = target_frame_rate();
-        bsettings.background_color = 0xFF0E1117;
+        bsettings.background_color = 0xFFFFFFFF;
         bsettings.minimum_font_size = MIN_FONT_SIZE.load(Ordering::Relaxed);
 
         TabParts {
