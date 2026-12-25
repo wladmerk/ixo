@@ -24,6 +24,7 @@ const CATEGORIES: &[(SettingsCategory, &str)] = &[
 const ACCENT_PALETTE: &[(&str, &str)] = &[
     ("Ember", "#f97316"),
     ("Crimson", "#ef4444"),
+    ("Blue", "#3b82f6"),
     ("Cyan", "#06b6d4"),
     ("Emerald", "#10b981"),
     ("Violet", "#8b5cf6"),
@@ -459,7 +460,7 @@ impl IxoApp {
             ),
             (
                 "Appearance — Theme, Accent Color, Density, Default Zoom, Minimum Font Size, Sidebar Tools",
-                "theme light dark system website appearance accent color ember crimson cyan emerald violet density zoom font size sidebar tools ai assistant reminders",
+                "theme light dark system website appearance accent color ember crimson blue cyan emerald violet density zoom font size sidebar tools ai assistant reminders",
                 SettingsCategory::Appearance,
             ),
             (

@@ -619,6 +619,7 @@ impl IxoApp {
         let swatches = [
             ("Ember", "#f97316"),
             ("Crimson", "#ef4444"),
+            ("Blue", "#3b82f6"),
             ("Cyan", "#06b6d4"),
             ("Emerald", "#10b981"),
             ("Violet", "#8b5cf6"),
