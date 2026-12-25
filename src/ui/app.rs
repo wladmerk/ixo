@@ -1990,7 +1990,7 @@ impl IxoApp {
         let wp_custom_previews = HashMap::new();
         let init_icon_theme_key = (
             config.appearance.accent_color.clone(),
-            config.appearance.theme.eq_ignore_ascii_case("light"),
+            crate::system_theme::is_light(&config.appearance.theme),
         );
         let init_icons = CachedIcons::new(&init_icon_theme_key.0, init_icon_theme_key.1);
 

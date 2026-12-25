@@ -122,6 +122,7 @@ pub struct IxoDaemon {
     last_synced_efficiency: bool,
     last_capture_check: Instant,
     last_failed_hosts_prune: Instant,
+    seen_theme_generation: u64,
 }
 
 impl IxoDaemon {
@@ -165,6 +166,7 @@ impl IxoDaemon {
             last_synced_efficiency: false,
             last_capture_check: Instant::now(),
             last_failed_hosts_prune: Instant::now(),
+            seen_theme_generation: crate::system_theme::generation(),
         };
         daemon.sync_global_aggregates();
 
@@ -353,6 +355,14 @@ impl IxoDaemon {
         }
 
         crate::engine::pump_cef_burst();
+
+        let theme_generation = crate::system_theme::generation();
+        if theme_generation != self.seen_theme_generation {
+            self.seen_theme_generation = theme_generation;
+            for app in self.windows.values_mut() {
+                app.refresh_workspace_icons();
+            }
+        }
 
         // Drain single-instance IPC once on the daemon and route to the focused (or first open)
         // window, unminimizing and focusing it immediately.
@@ -764,6 +774,7 @@ mod tests {
             last_synced_efficiency: false,
             last_capture_check: Instant::now(),
             last_failed_hosts_prune: Instant::now(),
+            seen_theme_generation: crate::system_theme::generation(),
         };
 
         let _ = daemon.close_window(secondary_id);
@@ -802,6 +813,7 @@ mod tests {
             last_synced_efficiency: false,
             last_capture_check: Instant::now(),
             last_failed_hosts_prune: Instant::now(),
+            seen_theme_generation: crate::system_theme::generation(),
         };
 
         // Mark primary as non-private off-disk test safe? We avoid mutating user's disk by
@@ -927,6 +939,7 @@ mod tests {
             last_synced_efficiency: false,
             last_capture_check: Instant::now(),
             last_failed_hosts_prune: Instant::now(),
+            seen_theme_generation: crate::system_theme::generation(),
         };
         let _ = daemon.process_window_requests(w1_id, enable_reqs);
         let synced = daemon.windows.get(&w2_id).unwrap();

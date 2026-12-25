@@ -1151,7 +1151,7 @@ wrap_app! {
                 // 1:1 touchpad pixel deltas with 0ms lag and lets CefViewport drive 144Hz
                 // smooth-wheel physics cleanly for discrete mouse wheels.
                 cmd.append_switch(Some(&CefString::from("disable-smooth-scrolling")));
-                if cfg.appearance.theme != "light" {
+                if cfg.appearance.theme != "light" && cfg.appearance.theme != "system" {
                     cmd.append_switch(Some(&CefString::from("force-dark-mode")));
                 }
                 if cfg.performance.hardware_acceleration

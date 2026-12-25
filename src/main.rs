@@ -7,6 +7,7 @@ pub mod engine;
 pub mod filter;
 pub mod ipc;
 pub mod storage;
+pub mod system_theme;
 pub mod tab;
 pub mod ui;
 
@@ -242,6 +243,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "Ixo v{} Initializing Chromium (CEF) + GPU (iced/wgpu)...",
         env!("CARGO_PKG_VERSION")
     );
+    system_theme::watch();
     diag::note("Starting Chromium");
     if let Err(err) = engine::initialize_cef() {
         // Another Ixo instance may have been mid-startup when external links (e.g. Discord)

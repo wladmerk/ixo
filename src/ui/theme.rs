@@ -80,9 +80,9 @@ impl IxoApp {
             .active_workspace()
             .and_then(|w| w.theme_override.as_deref())
         {
-            return ov.eq_ignore_ascii_case("light");
+            return crate::system_theme::is_light(ov);
         }
-        self.config.appearance.theme.eq_ignore_ascii_case("light")
+        crate::system_theme::is_light(&self.config.appearance.theme)
     }
 
     pub(super) fn palette(&self) -> UiPalette {
