@@ -37,7 +37,7 @@ pub mod capture_idle;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::os::raw::c_int;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU16, AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU16, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 
 use cef::{
@@ -280,6 +280,39 @@ pub struct FrameBuffer {
     pub popup_height: u32,
     pub popup_accelerated: Option<AcceleratedFrame>,
     pub popup_generation: u64,
+    /// Physical pixels per logical pixel of the window showing this tab.
+    pub scale: f32,
+    /// Tells Chromium to ask for the screen info again after `scale` changes.
+    pub on_scale_change: Option<Arc<dyn Fn() + Send + Sync>>,
+}
+
+/// Last scale reported by a viewport, so new tabs start out sharp.
+static DEVICE_SCALE: AtomicU32 = AtomicU32::new(0);
+
+fn default_device_scale() -> f32 {
+    match DEVICE_SCALE.load(Ordering::Relaxed) {
+        0 => 1.0,
+        bits => f32::from_bits(bits),
+    }
+}
+
+/// Records the window scale for a tab and has Chromium repaint at that density.
+pub fn set_frame_scale(frame: &Mutex<FrameBuffer>, scale: f32) {
+    if !scale.is_finite() || scale <= 0.0 {
+        return;
+    }
+    DEVICE_SCALE.store(scale.to_bits(), Ordering::Relaxed);
+    let notify = match frame.lock() {
+        Ok(mut fb) if (fb.scale - scale).abs() > 0.001 => {
+            fb.scale = scale;
+            fb.on_scale_change.clone()
+        }
+        _ => None,
+    };
+    // Called without the lock: Chromium may re-enter `screen_info`.
+    if let Some(notify) = notify {
+        notify();
+    }
 }
 
 impl Default for FrameBuffer {
@@ -303,6 +336,8 @@ impl Default for FrameBuffer {
             popup_height: 0,
             popup_accelerated: None,
             popup_generation: 0,
+            scale: default_device_scale(),
+            on_scale_change: None,
         }
     }
 }
@@ -3716,7 +3751,7 @@ wrap_render_handler! {
                     width: w.max(100),
                     height: h.max(100),
                 };
-                si.device_scale_factor = 1.0;
+                si.device_scale_factor = self.frame.lock().map(|fb| fb.scale).unwrap_or(1.0);
                 si.depth = 32;
                 si.depth_per_component = 8;
                 si.is_monochrome = 0;
@@ -5676,6 +5711,19 @@ impl CefTabHandle {
         let browser = Arc::new(Mutex::new(None));
         let size_slot = Arc::new(Mutex::new((init_w.max(320), init_h.max(240))));
         let frame = Arc::new(Mutex::new(FrameBuffer::default()));
+        if let Ok(mut fb) = frame.lock() {
+            let browser: Arc<Mutex<Option<SendBrowser>>> = browser.clone();
+            fb.on_scale_change = Some(Arc::new(move || {
+                let host = browser
+                    .lock()
+                    .ok()
+                    .and_then(|slot| slot.as_ref().and_then(|b| b.0.host()));
+                if let Some(host) = host {
+                    host.notify_screen_info_changed();
+                    host.was_resized();
+                }
+            }));
+        }
         let frame_gen = Arc::new(AtomicU64::new(0));
         let tx = EngineEventSender(tx);
         let web_drag = Arc::new(WebDragState::new(tx.clone()));
@@ -6338,6 +6386,8 @@ mod popup_tests {
             popup_height: 80,
             popup_accelerated: None,
             popup_generation: 3,
+            scale: 1.0,
+            on_scale_change: None,
         };
         #[cfg(target_os = "linux")]
         {

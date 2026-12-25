@@ -921,10 +921,10 @@ impl CefGpuPipeline {
         drain_gpu_evictions(&mut self.tabs);
         self.popups.retain(|id, _| self.tabs.contains_key(id));
         let zero_copy = crate::engine::is_zero_copy_gpu_enabled();
-        let slide_px = workspace_slide_offset_px();
         let Ok(mut fb) = fb_arc.lock() else {
             return;
         };
+        let slide_px = workspace_slide_offset_px() * fb.scale;
         self.upload_popup_if_needed(device, queue, tab_id, &mut fb);
         if zero_copy {
             let accel_opt = fb.accelerated.take();
@@ -1427,15 +1427,17 @@ impl Primitive for CefPrimitive {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         bounds: &Rectangle,
-        _viewport: &shader::Viewport,
+        viewport: &shader::Viewport,
     ) {
         record_redraw_sample();
         if let Some(ref fb) = self.frame {
+            let scale = viewport.scale_factor() as f32;
+            crate::engine::set_frame_scale(fb, scale);
             pipeline.upload_if_needed(
                 device,
                 queue,
                 self.tab_id,
-                (bounds.width, bounds.height),
+                ((bounds.width * scale).round(), (bounds.height * scale).round()),
                 fb,
             );
         }
@@ -1488,8 +1490,15 @@ impl Primitive for CefPrimitive {
         pass.draw(0..6, 0..1);
 
         if let Some(popup) = pipeline.popups.get(&self.tab_id) {
+            // Popup rects are in logical pixels; `last_vp_size` is physical.
+            let scale = self
+                .frame
+                .as_ref()
+                .and_then(|f| f.lock().ok().map(|f| f.scale))
+                .unwrap_or(1.0);
+            let (vw, vh) = entry.last_vp_size;
             if let Some((px, py, pw, ph)) =
-                compute_popup_physical_rect(clip_bounds, entry.last_vp_size, popup.rect)
+                compute_popup_physical_rect(clip_bounds, (vw / scale, vh / scale), popup.rect)
             {
                 let sx = (px.floor() as u32).max(clip_bounds.x);
                 let sy = (py.floor() as u32).max(clip_bounds.y);
