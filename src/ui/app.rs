@@ -2270,8 +2270,10 @@ impl IxoApp {
         let (task_mgr_tx, task_mgr_rx) = mpsc::channel();
         let mut task_mgr_expanded = HashSet::new();
         task_mgr_expanded.insert("group:os".to_string());
+        // A personal build must not be replaced by the upstream release.
+        let own_build = option_env!("IXO_PERSONAL_BUILD").is_some();
         let initial_update_status = if let Some(ready) =
-            crate::browser::updater::load_cached_ready_update()
+            crate::browser::updater::load_cached_ready_update().filter(|_| !own_build)
         {
             crate::browser::updater::UpdateStatus::Ready(ready)
         } else {
@@ -2279,7 +2281,7 @@ impl IxoApp {
         };
         // Always check for newer releases on startup when enabled (primary window only so
         // opening secondary windows doesn't spawn redundant update checks).
-        if is_primary && config.general.auto_check_updates {
+        if is_primary && config.general.auto_check_updates && !own_build {
             crate::browser::updater::spawn_check_thread(
                 config.general.auto_download_updates,
                 std::time::Duration::from_secs(4),

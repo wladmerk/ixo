@@ -148,6 +148,8 @@ impl IxoApp {
         }
         if self.is_session_owner
             && self.config.general.auto_check_updates
+            // A personal build must not be replaced by the upstream release.
+            && option_env!("IXO_PERSONAL_BUILD").is_none()
             && self.last_update_check.elapsed().as_secs()
                 >= crate::browser::updater::background_check_interval_secs(
                     self.update_check_failures,
